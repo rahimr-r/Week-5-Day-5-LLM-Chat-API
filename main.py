@@ -103,6 +103,30 @@ def get_sessions(
     ]
 
 
+@app.get("/usage")
+def get_usage(
+    db: Session = Depends(get_db),
+    api_key: str = Depends(verify_api_key)
+):
+    sessions = db.query(ChatSession).all()
+
+    total_tokens = sum(
+        session.total_tokens or 0
+        for session in sessions
+    )
+
+    total_cost = sum(
+        float(session.total_cost or 0)
+        for session in sessions
+    )
+
+    return {
+        "total_sessions": len(sessions),
+        "total_tokens": total_tokens,
+        "total_cost": round(total_cost, 8)
+    }
+
+
 @app.get("/sessions/{session_id}/messages")
 def get_messages(
     session_id: int,
