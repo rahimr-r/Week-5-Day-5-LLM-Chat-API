@@ -80,4 +80,6 @@ API documentation:
 
 ## API Endpoints
 
+- GET /usage – Returns total sessions, total tokens, and estimated total cost.
+
 | Method | Endpoint
