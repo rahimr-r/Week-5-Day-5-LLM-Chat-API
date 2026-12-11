@@ -1,11 +1,15 @@
 
-import pytest
+import sys
+from pathlib import Path
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-
 from fastapi.testclient import TestClient
+
+task2_path = Path(__file__).resolve().parents[2] / "Task 2"
+sys.path.insert(0, str(task2_path))
 
 from app import auth
 from main import app
