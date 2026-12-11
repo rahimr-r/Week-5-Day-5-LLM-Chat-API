@@ -6,10 +6,10 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from tenacity import retry, stop_after_attempt, wait_exponential
-
 from google import genai
 
 from app.database import engine, get_db
@@ -20,6 +20,14 @@ from app.auth import verify_api_key
 load_dotenv()
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
 
 Base.metadata.create_all(bind=engine)
 
@@ -78,6 +86,50 @@ def create_session(
     db.refresh(new_session)
 
     return {"session_id": new_session.id}
+
+
+@app.get("/sessions")
+def get_sessions(
+    db: Session = Depends(get_db),
+    api_key: str = Depends(verify_api_key)
+):
+    sessions = db.query(ChatSession).order_by(
+        ChatSession.id
+    ).all()
+
+    return [
+        {"id": session.id}
+        for session in sessions
+    ]
+
+
+@app.get("/sessions/{session_id}/messages")
+def get_messages(
+    session_id: int,
+    db: Session = Depends(get_db),
+    api_key: str = Depends(verify_api_key)
+):
+    session = db.query(ChatSession).filter(
+        ChatSession.id == session_id
+    ).first()
+
+    if not session:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
+
+    messages = db.query(Message).filter(
+        Message.session_id == session_id
+    ).order_by(Message.id).all()
+
+    return [
+        {
+            "role": item.role,
+            "content": item.content
+        }
+        for item in messages
+    ]
 
 
 @app.post("/sessions/{session_id}/chat")
@@ -172,7 +224,8 @@ def chat(
             db.add(assistant_message)
             db.commit()
 
-        except Exception:
+        except Exception as e:
+            print("Gemini Error:", e)
             db.rollback()
             yield "\nSorry, something went wrong. Please try again."
 
